@@ -3,7 +3,7 @@
 Source: `jev_routing_research.md` §17 (option A), UX from `ui-prototypes/`. Check a box only after its command ran and passed.
 
 ## Decisions
-- UI project at `WebApp/` (repo root, per request), net11.0. `AppHost` net11.0. Everything else stays net10.0.
+- UI project at `WebApp/` (repo root, per request). All projects net11.0 since the .NET 11 GA upgrade (`upgradenet11.md`); was WebApp + AppHost only on the RC.
 - Legacy `POST /orders` SSE, `/answer`, `RunRegistry` stay (tests + eval harness use them). `wwwroot` is gone. Retire later = WT7.
 - Skipped from prototype: "Simulate Jev offline" toggle (mock-only; the real Jev-down path is covered by `GateExecutorTests`).
 
