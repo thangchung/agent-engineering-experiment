@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## Prerequisites
 
-- .NET SDK `11.0.100-rc.2.26504.105`+ (`global.json` pins it). Only `WebApp` and `AppHost` target net11 (the Blazor `Components.AI` preview is net11-only); every other project stays on net10. Why: `jev_routing_research.md` §17.6
+- .NET SDK `11.0.100`+ (`global.json` pins it). Every project targets net11.0 (set once in `Directory.Build.props`). Upgrade notes: `upgradenet11.md`
 - [Playwright CLI](https://playwright.dev) (`playwright-cli`) for the UI acceptance run
 - A reachable OpenJev server (`/v1/systemone`)
 - An OpenAI-compatible chat endpoint (Foundry, or any compatible gateway) for the 3 agents
@@ -161,7 +161,7 @@ dotnet test tests/CoffeeShop.Evals --filter "DecisionModelJudgeVarianceTests"
 dotnet test tests/CoffeeShop.Evals --filter "FullyQualifiedName~CoffeeShop.Evals.Report"
 ```
 
-Report: `tests/CoffeeShop.Evals/bin/Debug/net10.0/evals/out/report.md` (gate/station accuracy, DecisionModelJudge accept/escalate/human-review counts per rubric item). Variance detail: `evals/out/judge-variance.md`.
+Report: `tests/CoffeeShop.Evals/bin/Debug/net11.0/evals/out/report.md` (gate/station accuracy, DecisionModelJudge accept/escalate/human-review counts per rubric item). Variance detail: `evals/out/judge-variance.md`.
 
 Design + what's implemented vs. descoped: `research.md` §10 (esp. §10.6a, §10.9).
 
