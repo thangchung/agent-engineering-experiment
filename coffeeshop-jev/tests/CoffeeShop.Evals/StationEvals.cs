@@ -30,6 +30,7 @@ public class StationEvals
     public async Task RunGoldenStationLines_WritesReportAndEnforcesCalibrationGate()
     {
         EvalConfig.RequireDecisionModel();
+        var profile = EvalConfig.Profile;
         var decisionModel = EvalClients.DecisionModel();
 
         var lines = EvalMenu.Items
@@ -45,19 +46,22 @@ public class StationEvals
         for (var i = 0; i < lines.Count; i++)
         {
             var answer = response.Answers[StationQuestions.QuestionId(i)];
-            var (station, flag) = StationPolicy.Assign(answer.Choice!, answer.Confidence!.Value);
+            // A Refusal has no choice/confidence: Kitchen + Review, as in SplitExecutor.
+            var confidence = answer.Confidence ?? 0;
+            var (station, flag) = StationPolicy.Assign(answer.Choice ?? "", confidence, profile);
             var golden = lines[i].Golden.ToString();
             var actual = station.ToString();
             var wrong = actual != golden;
 
             rows.Add(new StationEvalRow(
-                lines[i].OrderLine.Name, golden, actual, flag, answer.Confidence!.Value,
+                lines[i].OrderLine.Name, golden, actual, flag, confidence,
                 PassS1: !wrong,
-                PassS2: !(wrong && answer.Confidence!.Value > StationPolicy.ConfirmThreshold),
+                PassS2: !(wrong && confidence > profile.StationConfirm),
                 PassS3: !wrong || flag != Flag.None));
         }
 
         EvalOutput.WriteJsonl("station.jsonl", rows, Json);
+        EvalOutput.WriteProvider(profile);
 
         var confidentWrong = rows.Where(r => !r.PassS2).ToList();
         Assert.True(confidentWrong.Count == 0,

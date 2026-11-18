@@ -1,0 +1,4 @@
+AskLoop.tla agui.cfg pass
+AskLoop.tla sse.cfg pass
+AskLoop.tla sse-uncounted.cfg fail:QuestionsBounded
+AskLoop.tla agui-hostile.cfg fail:QuestionsBounded

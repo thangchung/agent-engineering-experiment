@@ -60,7 +60,8 @@ public sealed class DecisionModelJudge(DecisionModelClient decisionModel, IChatC
         foreach (var r in rubric)
         {
             var answer = response.Answers[r.Id];
-            var (value, confidence) = ExtractValueAndConfidence(r, answer);
+            // A Refusal has no value: confidence 0 escalates to the LLM judge, like any unsure answer.
+            var (value, confidence) = answer.Type == "refusal" ? (0.0, 0.0) : ExtractValueAndConfidence(r, answer);
 
             if (confidence >= AcceptThreshold)
             {

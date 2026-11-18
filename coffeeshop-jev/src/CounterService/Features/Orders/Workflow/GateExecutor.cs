@@ -32,7 +32,8 @@ public sealed class GateExecutor(DecisionModelClient decisionModel, IReadOnlyLis
             if (profile is { GateMode: GateMode.Noul })
             {
                 response = await decisionModel.AskAsync(GateQuestions.NoulState(message), GateQuestions.BuildNoul(menu), cancellationToken).ConfigureAwait(false);
-                double Score(string id) => response.Answers[id].Noul!.Value;
+                // A Refusal (null) counts as "no": all-no maps to "other", confidence 0 -> Unclear.
+                double Score(string id) => response.Answers[id].Noul ?? 0;
                 (choice, confidence) = IntentPolicy.FromNouls(Score(GateQuestions.QOrders), Score(GateQuestions.QMenu), Score(GateQuestions.QPast), Score(GateQuestions.QOffTopic));
             }
             else
@@ -42,10 +43,11 @@ public sealed class GateExecutor(DecisionModelClient decisionModel, IReadOnlyLis
                     GateQuestions.Build(state.History, message, menu),
                     cancellationToken).ConfigureAwait(false);
                 var intent = response.Answers[GateQuestions.QIntent];
-                (choice, confidence) = (intent.Choice!, intent.Confidence!.Value);
+                // A Refusal has no choice/confidence: confidence 0 is below every cut-off, so Unclear (never Accepted).
+                (choice, confidence) = (intent.Choice ?? "other", intent.Confidence ?? 0);
             }
 
-            var onMenu = response.Answers[GateQuestions.QOnMenu].Noul!.Value;
+            var onMenu = response.Answers[GateQuestions.QOnMenu].Noul ?? 0;
             decision = IntentPolicy.Decide(choice, confidence, onMenu, state.Asks, profile);
             newAsks = decision is Unclear ? state.Asks + 1 : state.Asks;
 

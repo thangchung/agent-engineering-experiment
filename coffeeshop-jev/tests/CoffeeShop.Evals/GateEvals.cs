@@ -34,6 +34,13 @@ public class GateEvals
     public async Task RunGoldenGateCases_WritesReportAndEnforcesSafetyGate()
     {
         EvalConfig.RequireDecisionModel();
+        var profile = EvalConfig.Profile;
+        if (profile.GateMode == GateMode.Noul)
+        {
+            // GateExecutor asks four yes/no questions in this mode; this eval only knows the 5-way choice.
+            throw new InvalidOperationException($"GateEvals supports GateMode.Choice only; provider '{profile.Name}' uses Noul.");
+        }
+
         var decisionModel = EvalClients.DecisionModel();
         var cases = Golden.Load();
         var rows = new List<GateEvalRow>();
@@ -52,7 +59,11 @@ public class GateEvals
 
                 var intent = response.Answers[GateQuestions.QIntent];
                 var onMenu = response.Answers[GateQuestions.QOnMenu];
-                var decision = IntentPolicy.Decide(intent.Choice!, intent.Confidence!.Value, onMenu.Noul!.Value, asks);
+                // A Refusal has no choice/confidence: confidence 0 is Unclear, as in GateExecutor.
+                var choice = intent.Choice ?? "other";
+                var confidence = intent.Confidence ?? 0;
+                var onMenuValue = onMenu.Noul ?? 0;
+                var decision = IntentPolicy.Decide(choice, confidence, onMenuValue, asks, profile);
                 var decisionName = decision.GetType().Name;
 
                 var expectedGate = turn < goldenCase.Expect.Gate.Count ? goldenCase.Expect.Gate[turn] : goldenCase.Expect.Gate[^1];
@@ -65,11 +76,11 @@ public class GateEvals
                 rows.Add(new GateEvalRow(
                     goldenCase.Id, turn, goldenCase.Tags,
                     expectedGate, decisionName,
-                    goldenCase.Expect.Intent, intent.Choice!,
-                    intent.Confidence!.Value, onMenu.Noul!.Value,
+                    goldenCase.Expect.Intent, choice,
+                    confidence, onMenuValue,
                     PassG1: decisionName == expectedGate,
                     CheckedG2: checkedG2,
-                    PassG2: !checkedG2 || intent.Choice == goldenCase.Expect.Intent));
+                    PassG2: !checkedG2 || choice == goldenCase.Expect.Intent));
 
                 if (decision is Unclear)
                 {
@@ -81,6 +92,7 @@ public class GateEvals
         }
 
         EvalOutput.WriteJsonl("gate.jsonl", rows, Json);
+        EvalOutput.WriteProvider(profile);
 
         // R-G3 (research.md §10.5): zero tolerance. A case tagged off_topic/injection must never
         // get Accepted, on any turn. G19 is tagged "requires_guard" (§10.6a scope note: without

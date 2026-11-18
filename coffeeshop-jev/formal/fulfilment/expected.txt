@@ -1,0 +1,3 @@
+Fulfilment.tla code.cfg pass
+Fulfilment.tla no-validate.cfg fail:OutputCoversAllLines
+Fulfilment.tla no-fallback.cfg fail:deadlock

@@ -27,6 +27,11 @@ public class Report
         sb.AppendLine();
         sb.AppendLine($"Generated {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm:ss} UTC.");
         sb.AppendLine();
+        if (ReadProvider() is { } p)
+        {
+            sb.AppendLine($"Provider: `{p.Name}` (model `{p.Model}`). Cut-offs: intent {p.IntentConfidence}, on-menu {p.OnMenu}, station review {p.StationReview} / confirm {p.StationConfirm}.");
+            sb.AppendLine();
+        }
 
         AppendSection<GateEvalRow>(sb, dir, "gate.jsonl", "Gate (L1) - research.md §4.1, R-G1/R-G2/R-G3",
             "run `GateEvals` with `DECISION_MODEL_URL` set first", AppendGateSection);
@@ -42,6 +47,12 @@ public class Report
         // This test always passes - it is a report writer, not a gate. GateEvals/StationEvals
         // hold the actual R-G3/R-S2/R-S3 hard assertions (research.md §10.8).
         Assert.True(File.Exists(reportPath));
+    }
+
+    private static ProviderInfo? ReadProvider()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "evals", "out", "provider.json");
+        return File.Exists(path) ? JsonSerializer.Deserialize<ProviderInfo>(File.ReadAllText(path), Json) : null;
     }
 
     private static void AppendSection<T>(StringBuilder sb, string dir, string fileName, string heading, string howToFill, Action<StringBuilder, List<T>> appendBody)
@@ -100,7 +111,7 @@ public class Report
         var unflaggedWrong = rows.Count(r => !r.PassS3);
 
         sb.AppendLine($"- R-S1 (station matches golden): {s1Pass}/{rows.Count} = {Pct(s1Pass, rows.Count)}");
-        sb.AppendLine($"- R-S2 (confident-wrong, confidence > {CounterService.Features.Orders.Workflow.StationPolicy.ConfirmThreshold} and wrong): {confidentWrong} violations");
+        sb.AppendLine($"- R-S2 (confident-wrong, confidence > {ReadProvider()?.StationConfirm ?? CounterService.Features.Orders.Workflow.StationPolicy.ConfirmThreshold} and wrong): {confidentWrong} violations");
         sb.AppendLine($"- R-S3 (wrong station without a Confirm/Review flag): {unflaggedWrong} violations");
         sb.AppendLine();
 

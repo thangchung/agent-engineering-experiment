@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "microsoft-aspire.aspire-vscode",
+    "ms-dotnettools.csharp",
+    "ms-dotnettools.csdevkit"
+  ]
+}

@@ -14,6 +14,7 @@ namespace CounterService.Features.Orders.Workflow;
 /// </summary>
 [SendsMessage(typeof(OrderDraft))]
 [SendsMessage(typeof(Unclear))]
+[SendsMessage(typeof(Rejected))]
 public sealed class ExtractExecutor(AIAgent counterAgent, IReadOnlyList<MenuItem> menu) : Executor<Accepted>("extract")
 {
     private const int MaxQty = 20;
@@ -29,9 +30,17 @@ public sealed class ExtractExecutor(AIAgent counterAgent, IReadOnlyList<MenuItem
         var lines = await TryExtractAsync(prompt, cancellationToken).ConfigureAwait(false)
             ?? await TryExtractAsync(prompt, cancellationToken).ConfigureAwait(false); // one re-ask on a parse failure
 
+        // No usable lines is a failed understanding like any other: it counts against MaxAsks, or the
+        // Gate-accepts/Extract-fails loop never ends (formal/ask-loop: sse.cfg).
         object result = lines is { Count: > 0 }
             ? new OrderDraft(lines)
-            : new Unclear("Sorry, I couldn't quite make out your order - could you tell me again what you'd like?");
+            : IntentPolicy.UnclearOrGiveUp("Sorry, I couldn't quite make out your order - could you tell me again what you'd like?", state.Asks);
+
+        if (result is Unclear)
+        {
+            await context.QueueStateUpdateAsync(OrderState.Key, state with { Asks = state.Asks + 1 }, OrderState.ScopeName, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         await context.SendMessageAsync(result, cancellationToken).ConfigureAwait(false);
     }

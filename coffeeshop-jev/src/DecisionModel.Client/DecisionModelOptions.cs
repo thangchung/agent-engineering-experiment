@@ -21,6 +21,9 @@ public sealed class DecisionModelOptions
     /// <summary>Supplies a bearer token per request (Microsoft Entra ID). Wins over <see cref="ApiKey"/>.</summary>
     public Func<CancellationToken, ValueTask<string>>? TokenProvider { get; set; }
 
+    /// <summary>Request/response format. <see cref="DecisionModelWire.OpenAIDecisions"/> for Foundry's <c>openai/v1/decisions</c>.</summary>
+    public DecisionModelWire Wire { get; set; } = DecisionModelWire.SystemOne;
+
     /// <summary>Shown as <c>gen_ai.provider.name</c> on the client span.</summary>
     public string ProviderName { get; set; } = "decision-model";
 

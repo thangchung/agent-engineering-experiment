@@ -12,10 +12,22 @@ namespace CoffeeShop.Evals;
 /// resolved, for the live eval tests (each starts with an `EvalConfig.Require*()` call).</summary>
 public static class EvalClients
 {
-    public static DecisionModelClient DecisionModel() =>
-        new(
-            new HttpClient { BaseAddress = new Uri(EvalConfig.DecisionModelUrl!.TrimEnd('/') + "/") },
-            new DecisionModelOptions { ApiKey = EvalConfig.DecisionModelApiKey });
+    /// <summary>Built from the resolved Provider profile (model, path, key header, wire format), the way the counter's Program.cs does.</summary>
+    public static DecisionModelClient DecisionModel()
+    {
+        var profile = EvalConfig.Profile;
+        return new(
+            new HttpClient { BaseAddress = new Uri(profile.NormalizeBaseUrl(EvalConfig.DecisionModelUrl!).TrimEnd('/') + "/") },
+            new DecisionModelOptions
+            {
+                Model = profile.Model,
+                ApiKey = EvalConfig.DecisionModelApiKey,
+                Path = profile.Path,
+                ApiKeyHeader = profile.ApiKeyHeader,
+                Wire = profile.Wire,
+                ProviderName = profile.Name,
+            });
+    }
 
     public static IChatClient ChatClient()
     {

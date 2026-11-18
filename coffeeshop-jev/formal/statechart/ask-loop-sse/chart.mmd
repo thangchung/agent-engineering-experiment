@@ -1,0 +1,59 @@
+---
+title: "Placing an order: the counter's questions"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: Talking
+    lg1: Placed
+    lg2: Info
+    lg3: Refused
+  }
+  class lg0 blue
+  class lg1 teal
+  class lg2 tan
+  class lg3 pink
+  s0: Counter reads your message
+  s1: Menu or past orders shown
+  s2: Refused: not an order
+  s3: Counter works out your items
+  s4: Counter asks you question 1 of 2
+  s5: Order placed
+  s6: Counter reads your answer (after question 1)
+  s7: Counter works out your items (after question 1)
+  s8: Counter asks you question 2 of 2
+  s9: Counter reads your answer (after question 2)
+  s10: Order refused: still unclear
+  s11: Counter works out your items (after question 2)
+  [*] --> s0
+  s0 --> s1: you ask for the menu or your past orders
+  s0 --> s2: you ask for something that is not an order
+  s0 --> s3: the counter takes it as an order
+  s0 --> s4: the counter can't tell what you want
+  s3 --> s4: no item matches the menu
+  s3 --> s5: your items are on the menu
+  s4 --> s6: you answer
+  s6 --> s1: you ask for the menu or your past orders
+  s6 --> s2: you ask for something that is not an order
+  s6 --> s7: the counter takes it as an order
+  s6 --> s8: the counter can't tell what you want
+  s7 --> s8: no item matches the menu
+  s7 --> s5: your items are on the menu
+  s8 --> s9: you answer
+  s9 --> s10: you are still unclear after two questions
+  s9 --> s1: you ask for the menu or your past orders
+  s9 --> s2: you ask for something that is not an order
+  s9 --> s11: the counter takes it as an order
+  s11 --> s10: no item matches the menu, and you were already asked twice
+  s11 --> s5: your items are on the menu
+  class s0 blue
+  class s1 tan
+  class s2 pink
+  class s3 blue
+  class s4 blue
+  class s5 teal
+  class s6 blue
+  class s7 blue
+  class s8 blue
+  class s9 blue
+  class s10 pink
+  class s11 blue

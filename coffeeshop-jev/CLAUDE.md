@@ -1,3 +1,13 @@
+## Read first
+
+Before changing code, read in this order:
+1. `GLOSSARY.md`: domain terms. Use them in code, docs and commits; avoid the listed synonyms.
+2. `docs/prd.md`: goals, non-goals, backlog (§7), open questions (§8).
+3. `docs/specs/<slice>.md`: the contract for the slice you touch, plus `docs/specs/verification.md` for what must pass.
+4. `docs/adr/`: decisions not to undo without a new ADR (e.g. 0003: Gate fails closed, Split fails open, on purpose).
+
+`.archived/` holds old research notes. They are history, not requirements; when they disagree with the code, the code wins.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

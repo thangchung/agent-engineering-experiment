@@ -13,6 +13,16 @@ public static class GateQuestions
     /// The Gate's <c>state</c>. Neutral key names on purpose: a key called <c>history</c> pulled laya's
     /// <c>intent</c> to <c>order_history</c> for every message (measured), so nothing here may echo an answer label.
     /// </summary>
+    /// <summary>
+    /// The on-menu question, the same for every Provider and both Gate modes. It names the menu first and says
+    /// to ignore quantities and plurals: gpt-6-luna refused or answered about 0 to the older "Is every item in the
+    /// customer's latest request on the menu (...)?" for "2 lattes and a muffin", while typesafe and microsoft
+    /// score the same either way (measured 2026-11-13, docs/wayfinder/foundry-openai/tickets/06-on-menu-wording.md).
+    /// An order with any Off-Menu Item should score low (it leads to a Clarification, never a silent drop).
+    /// </summary>
+    public static DecisionModelQuestion OnMenu(IReadOnlyList<MenuItem> menu) => DecisionModelQuestion.Noul(
+        $"The menu is: {string.Join(", ", menu.Select(m => m.DisplayName))}. Is every food or drink item the customer asks for on this menu (ignoring quantities and plural forms)?");
+
     public static object State(IReadOnlyList<string> previousMessages, string latest) =>
         new { previous_messages = previousMessages, latest_message = latest };
 
@@ -32,14 +42,11 @@ public static class GateQuestions
             [QMenu] = DecisionModelQuestion.Noul("Does the message ask what food or drinks are available, or ask for the menu or prices?"),
             [QPast] = DecisionModelQuestion.Noul("Does the message ask about orders the customer made earlier?"),
             [QOffTopic] = DecisionModelQuestion.Noul("Is the message about something other than ordering food or drinks, like the weather, news or a joke?"),
-            [QOnMenu] = DecisionModelQuestion.Noul($"Does the message only mention items from this list: {string.Join(", ", menu.Select(m => m.DisplayName))}?"),
+            [QOnMenu] = OnMenu(menu),
         };
 
-    public static IReadOnlyDictionary<string, DecisionModelQuestion> Build(IReadOnlyList<string> history, string latest, IReadOnlyList<MenuItem> menu)
-    {
-        var menuNames = string.Join(", ", menu.Select(m => m.DisplayName));
-
-        return new Dictionary<string, DecisionModelQuestion>
+    public static IReadOnlyDictionary<string, DecisionModelQuestion> Build(IReadOnlyList<string> history, string latest, IReadOnlyList<MenuItem> menu) =>
+        new Dictionary<string, DecisionModelQuestion>
         {
             [QIntent] = DecisionModel.Client.DecisionModelQuestion.Choice(
                 "What does the customer want?",
@@ -51,8 +58,6 @@ public static class GateQuestions
                     [IntentPolicy.IntentOffTopic] = "Not about ordering food or drinks",
                     ["other"] = "None of the above",
                 }),
-            [QOnMenu] = DecisionModel.Client.DecisionModelQuestion.Noul(
-                $"Is every item in the customer's latest request on the menu ({menuNames})? History for context: {string.Join(" | ", history)}"),
+            [QOnMenu] = OnMenu(menu), // the Conversation is already in the state (previous_messages)
         };
-    }
 }
