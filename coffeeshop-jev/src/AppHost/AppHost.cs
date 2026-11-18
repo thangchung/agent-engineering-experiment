@@ -14,7 +14,7 @@ static string FromConfig(IDistributedApplicationBuilder b, string name) =>
 // research.md §5.6 / §14 (Q1/Q2/Q12): the DecisionModel host is on the user's own LAN, local demo only,
 // so no external endpoints and no TLS/auth work here - that is the LAN owner's responsibility.
 //
-// Provider switch: ONE value (decision-model-provider = typesafe | laya | custom) picks the whole
+// Provider switch: ONE value (decision-model-provider = typesafe | openjev | microsoft | foundry-openai | laya | custom) picks the whole
 // endpoint. Each provider keeps its own decision-model-{provider}-url / -api-key, so the URL and the
 // model name (which the counter derives from the provider) can never disagree. The plain
 // decision-model-url / decision-model-api-key stay as a fallback for a single-provider setup.
@@ -23,7 +23,15 @@ provider = provider.Length == 0 ? "typesafe" : provider;
 string Pick(string suffix) =>
     FromConfig(builder, $"decision-model-{provider}-{suffix}") is { Length: > 0 } own ? own : FromConfig(builder, $"decision-model-{suffix}");
 
-var decisionModelUrl = builder.AddParameter("decision-model-url", Pick("url"));
+// foundry-openai: any Foundry URL (e.g. .../openai/v1/responses) is cut to scheme + host, so the external
+// service gets a clean URL; the counter adds openai/v1/decisions itself.
+var url = Pick("url");
+if (provider == "foundry-openai" && Uri.TryCreate(url, UriKind.Absolute, out var foundryUri))
+{
+    url = foundryUri.GetLeftPart(UriPartial.Authority);
+}
+
+var decisionModelUrl = builder.AddParameter("decision-model-url", url);
 var decisionModelProvider = builder.AddParameter("decision-model-provider", provider);
 var decisionModelModel = builder.AddParameter("decision-model-model", Pick("model"));
 var decisionModelApiKey = builder.AddParameter("decision-model-api-key", Pick("api-key"), secret: true);
@@ -40,9 +48,9 @@ var openAiBaseUrl = builder.AddParameter("openai-base-url", FromConfig(builder, 
 var openAiApiKey = builder.AddParameter("openai-api-key", FromConfig(builder, "openai-api-key"), secret: true);
 var openAiModel = builder.AddParameter("openai-model", FromConfig(builder, "openai-model"));
 
-var catalog = builder.AddProject<Projects.ProductCatalogService>("catalog");
+var catalog = builder.AddDotnetProject("catalog", "../ProductCatalogService/ProductCatalogService.csproj");
 
-var counter = builder.AddProject<Projects.CounterService>("counter")
+var counter = builder.AddDotnetProject("counter", "../CounterService/CounterService.csproj")
     .WithReference(catalog)
     .WaitFor(catalog) // research.md B23: the menu must exist before the first order
     .WithReference(decisionModel) // no WaitFor: the external service may be down, G4 handles it
@@ -56,7 +64,7 @@ var counter = builder.AddProject<Projects.CounterService>("counter")
 // Counter has no UI of its own any more (Q2: local-only, so no external endpoint); the browser talks to WebApp.
 
 // research.md §17: the AG-UI front end. The browser reaches only this project.
-builder.AddProject<Projects.WebApp>("web")
+builder.AddDotnetProject("web", "../../WebApp/WebApp.csproj")
     .WithReference(counter)
     .WaitFor(counter)
     .WithExternalHttpEndpoints();

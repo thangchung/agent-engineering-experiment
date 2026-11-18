@@ -7,3 +7,4 @@ obj/
 
 appsettings.Development.json
 graphify-out
+.aspire

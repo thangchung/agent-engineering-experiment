@@ -1,0 +1,32 @@
+---
+title: "Order accepted: barista and kitchen"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: Ready
+    lg1: Working
+  }
+  class lg0 teal
+  class lg1 blue
+  s0: Counter splits the order
+  s1: Being prepared: 0 of 2 stations finished, 0 ticket(s) at the counter
+  s2: Being prepared: 1 of 2 stations finished, 0 ticket(s) at the counter
+  s3: Being prepared: 1 of 2 stations finished, 1 ticket(s) at the counter
+  s4: Being prepared: 2 of 2 stations finished, 0 ticket(s) at the counter
+  s5: Being prepared: 2 of 2 stations finished, 1 ticket(s) at the counter
+  s6: Order ready
+  [*] --> s0
+  s0 --> s1: the counter sends each item to the barista or the kitchen
+  s1 --> s2: a station finishes its items
+  s2 --> s3: a ticket reaches the counter
+  s2 --> s4: a station finishes its items
+  s3 --> s5: a station finishes its items
+  s4 --> s5: a ticket reaches the counter
+  s5 --> s6: a ticket reaches the counter
+  class s0 blue
+  class s1 blue
+  class s2 blue
+  class s3 blue
+  class s4 blue
+  class s5 blue
+  class s6 teal

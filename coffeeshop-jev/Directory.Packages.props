@@ -5,7 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Aspire -->
-    <PackageVersion Include="Aspire.Hosting.Testing" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
     <!-- GHSA-qhrr-8q5h-9q3h: Aspire.Hosting and StreamJsonRpc pull in MessagePack 2.5.302 (< 2.5.303). Transitive pin; drop when Aspire ships a patched one. -->
     <PackageVersion Include="MessagePack" Version="2.5.307" />
 

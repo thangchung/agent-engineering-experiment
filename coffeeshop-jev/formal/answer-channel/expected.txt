@@ -1,0 +1,2 @@
+AnswerChannel.tla code.cfg fail:AnswerMatchesQuestion
+AnswerChannel.tla atomic-consume.cfg pass

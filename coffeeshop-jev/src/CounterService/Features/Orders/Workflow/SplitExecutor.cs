@@ -35,7 +35,8 @@ public sealed class SplitExecutor(DecisionModelClient decisionModel, DecisionPro
             assigned = message.Lines.Select((line, i) =>
             {
                 var answer = response.Answers[StationQuestions.QuestionId(i)];
-                var (station, flag) = StationPolicy.Assign(answer.Choice!, answer.Confidence!.Value, profile);
+                // A Refusal has no choice/confidence: Kitchen + Review, as if the Decision Model were down for this line.
+                var (station, flag) = StationPolicy.Assign(answer.Choice ?? "", answer.Confidence ?? 0, profile);
                 return line with { Station = station, Flag = flag };
             }).ToList();
         }

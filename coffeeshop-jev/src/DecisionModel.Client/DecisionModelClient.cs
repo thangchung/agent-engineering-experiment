@@ -71,6 +71,10 @@ public sealed class DecisionModelClient
             ["state"] = JsonSerializer.SerializeToNode(state, StateJson),
             ["questions"] = questionsNode,
         };
+        if (_options.Wire == DecisionModelWire.OpenAIDecisions)
+        {
+            body = OpenAIDecisionsWire.ToRequest(body);
+        }
 
         if (_options.CaptureContent)
         {
@@ -115,7 +119,9 @@ public sealed class DecisionModelClient
                 throw new DecisionModelException((int)response.StatusCode, TryReadDetail(text), $"DecisionModel request failed with HTTP {(int)response.StatusCode} (POST {request.RequestUri}).{(string.IsNullOrWhiteSpace(text) ? " Empty response body." : "")}");
             }
 
-            var result = JsonSerializer.Deserialize<DecisionModelResponse>(text, ResponseJson)
+            var result = (_options.Wire == DecisionModelWire.OpenAIDecisions
+                    ? OpenAIDecisionsWire.FromResponse(text)
+                    : JsonSerializer.Deserialize<DecisionModelResponse>(text, ResponseJson))
                 ?? throw new DecisionModelException((int)response.StatusCode, null, "DecisionModel returned an empty response body.");
 
             activity?.SetTag("gen_ai.response.model", result.Model);

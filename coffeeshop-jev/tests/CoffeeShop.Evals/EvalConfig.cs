@@ -1,3 +1,4 @@
+using CounterService.Features.Orders.Workflow;
 using Microsoft.Extensions.Configuration;
 
 namespace CoffeeShop.Evals;
@@ -15,9 +16,36 @@ public static class EvalConfig
 
     private static readonly IConfiguration Root = Build();
 
-    public static string? DecisionModelUrl => Get("DECISION_MODEL_URL", "decision-model-url");
+    /// <summary>The Provider the evals run against, resolved like the AppHost does (<c>decision-model-provider</c>, default
+    /// typesafe), with its own cut-offs, path, header and wire format. Env vars override any parameter by name:
+    /// <c>decision-model-foundry-openai-url</c> is <c>DECISION_MODEL_FOUNDRY_OPENAI_URL</c>.</summary>
+    public static DecisionProfile Profile => Settings.Value.Profile;
 
-    public static string? DecisionModelApiKey => Get("DECISION_MODEL_API_KEY", "decision-model-api-key");
+    public static string? DecisionModelUrl => Settings.Value.Url;
+
+    public static string? DecisionModelApiKey => Settings.Value.ApiKey;
+
+    private static readonly Lazy<DecisionModelSettings> Settings = new(() => ResolveDecisionModel(LookupParameter));
+
+    /// <summary>Same rule as the AppHost's <c>Pick</c>: <c>decision-model-{provider}-{suffix}</c> first, then the plain
+    /// <c>decision-model-{suffix}</c>. Pure so it is tested offline (<see cref="SmokeTests"/>).</summary>
+    internal static DecisionModelSettings ResolveDecisionModel(Func<string, string?> lookup)
+    {
+        var provider = (lookup("decision-model-provider") ?? "").Trim().ToLowerInvariant();
+        provider = provider.Length == 0 ? "typesafe" : provider;
+        string? Pick(string suffix) => lookup($"decision-model-{provider}-{suffix}") is { Length: > 0 } own ? own : lookup($"decision-model-{suffix}");
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["DecisionModel:Provider"] = provider,
+            ["DecisionModel:Model"] = Pick("model"),
+        }).Build();
+
+        return new DecisionModelSettings(DecisionProfile.FromConfiguration(config), Pick("url"), Pick("api-key"));
+    }
+
+    private static string? LookupParameter(string name) =>
+        Environment.GetEnvironmentVariable(name.Replace('-', '_').ToUpperInvariant()) is { Length: > 0 } fromEnv ? fromEnv : Root[$"Parameters:{name}"] ?? Root[name];
 
     public static string? OpenAiBaseUrl => Get("OPENAI_BASE_URL", "openai-base-url");
 
@@ -29,11 +57,20 @@ public static class EvalConfig
     /// decision model configured is a setup mistake, not a normal offline run - throwing here, instead
     /// of skipping, tells the human exactly what to set instead of leaving a silent "Skipped"
     /// they might not notice.</summary>
-    public static void RequireDecisionModel() => Require(
-        DecisionModelUrl,
-        "The decision model is not configured (DecisionModelUrl is null/empty). Set env var DECISION_MODEL_URL, or run:\n" +
-        "  cd src/AppHost && dotnet user-secrets set \"decision-model-url\" \"http://<host>:<port>\"\n" +
-        "See README.md.");
+    public static void RequireDecisionModel()
+    {
+        Require(
+            DecisionModelUrl,
+            $"The decision model is not configured for provider '{Profile.Name}' (url is null/empty). Set env var DECISION_MODEL_URL, or run:\n" +
+            $"  cd src/AppHost && dotnet user-secrets set \"decision-model-{Profile.Name}-url\" \"http://<host>:<port>\"\n" +
+            "See README.md.");
+
+        // Program.cs signs in with Entra ID when there is no key; the evals do not.
+        if (Profile.EntraWhenNoKey)
+        {
+            Require(DecisionModelApiKey, $"Provider '{Profile.Name}' needs an API key for the evals (Entra sign-in is not supported here): set decision-model-{Profile.Name}-api-key.");
+        }
+    }
 
     /// <summary>Same fail-fast policy as <see cref="RequireDecisionModel"/>, for the OpenAI-compatible
     /// chat endpoint the 3 agents and the DecisionModelJudge escalation tier use.</summary>
@@ -105,3 +142,6 @@ public static class EvalConfig
         return dir is null ? null : Path.Combine(dir.FullName, "src", "AppHost");
     }
 }
+
+/// <summary>The Provider resolved for the evals: its profile plus the URL and key the AppHost would pass to the counter.</summary>
+internal sealed record DecisionModelSettings(DecisionProfile Profile, string? Url, string? ApiKey);

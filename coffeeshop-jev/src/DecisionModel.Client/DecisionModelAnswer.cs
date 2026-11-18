@@ -6,7 +6,8 @@ namespace DecisionModel.Client;
 /// </summary>
 public sealed record DecisionModelAnswer
 {
-    /// <summary>"choice" | "score" | "noul".</summary>
+    /// <summary>"choice" | "score" | "noul", or "refusal" (OpenAI Decisions wire only): the question was not answered,
+    /// every other field is null. Callers treat it as unsure (GLOSSARY.md: Refusal).</summary>
     public required string Type { get; init; }
 
     /// <summary>Choice only: the highest-probability option.</summary>

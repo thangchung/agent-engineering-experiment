@@ -67,7 +67,7 @@ public static class IntentPolicy
     /// <returns>An <see cref="Accepted"/>, <see cref="Unclear"/>, or <see cref="Rejected"/> message.</returns>
     public static object Decide(string intentChoice, double intentConfidence, double onMenuNoul, int asks, DecisionProfile? profile = null)
     {
-        var minConfidence = profile?.IntentConfidence ?? IntentConfidenceThreshold;
+        var minConfidence = profile?.IntentFloor(intentChoice) ?? IntentConfidenceThreshold;
         var minOnMenu = profile?.OnMenu ?? OnMenuThreshold;
 
         if (intentConfidence < minConfidence)
@@ -85,7 +85,7 @@ public static class IntentPolicy
         };
     }
 
-    private static object UnclearOrGiveUp(string question, int asks) =>
+    public static object UnclearOrGiveUp(string question, int asks) =>
         asks >= MaxAsks
             ? new Rejected(RejectReason.AskCap, "I'm sorry, I still couldn't understand your order. Please try again.")
             : new Unclear(question);

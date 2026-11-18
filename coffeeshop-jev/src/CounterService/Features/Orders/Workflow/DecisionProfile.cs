@@ -24,8 +24,14 @@ public sealed record DecisionProfile(
     string Path = "v1/systemone",
     string? ApiKeyHeader = null,
     bool EntraWhenNoKey = false,
-    GateMode GateMode = GateMode.Choice)
+    GateMode GateMode = GateMode.Choice,
+    DecisionModel.Client.DecisionModelWire Wire = DecisionModel.Client.DecisionModelWire.SystemOne,
+    string EntraScope = "https://cognitiveservices.azure.com/.default",
+    IReadOnlyDictionary<string, double>? IntentFloors = null)
 {
+    /// <summary>The intent confidence cut-off for the chosen intent: its entry in <see cref="IntentFloors"/>, else <see cref="IntentConfidence"/>.</summary>
+    public double IntentFloor(string intent) => IntentFloors is not null && IntentFloors.TryGetValue(intent, out var f) ? f : IntentConfidence;
+
     /// <summary>TypeSafe's hosted decision model: the values the policies were tuned on.</summary>
     public static DecisionProfile Typesafe { get; } = new("typesafe", "jev-latest", 0.5, 0.5, 0.6, 0.85);
 
@@ -52,10 +58,43 @@ public sealed record DecisionProfile(
     /// the extract step already drops items that are not on the menu.</summary>
     public static DecisionProfile Laya { get; } = new("laya", "english", 0.1, 0.0, 0.6, 0.85, SplitWithModel: false, GateMode: GateMode.Noul);
 
+    /// <summary>Azure OpenAI Decisions API (<c>gpt-6-luna</c>) on Microsoft Foundry: a different wire format from
+    /// <see cref="Microsoft"/> (docs/research/openai_decisionmodel_research.md, docs/adr/0008-one-client-two-wire-formats.md).
+    /// <c>DecisionModel:Model</c> is the <b>deployment name</b>. Key in <c>api-key</c>; with no key, Entra ID with the
+    /// <c>ai.azure.com</c> scope the v1 docs name. <b>Supported</b>: calibrated 2026-11-17, two full live eval runs passed (R-G3/R-S2/R-S3 0 violations, R-G1 27/27 and 26/27; docs/wayfinder/foundry-openai).
+    /// Cut-offs from the 2026-11-17 re-measure with the app's exact request bytes (compact JSON <c>input</c>; the 2026-11-16 probe used
+    /// spaced JSON and read differently: docs/wayfinder/foundry-openai/tickets/08-rethink-thresholds.md). The model is near-deterministic
+    /// per input, and one intent cut-off cannot separate a menu request (<c>ask_menu</c> 0.35-0.41) from "hmm" (0.33-0.39, never <c>ask_menu</c>),
+    /// so the floor depends on the chosen intent: <c>place_order</c> 0.6 (vague "something sweet" 0.30-0.34, clear orders 0.89+),
+    /// <c>ask_menu</c> and <c>order_history</c> 0.3, everything else 0.45 ("hmm" asks, weather 0.74+ is refused). On-menu 0.45: "50 espressos" 0.57,
+    /// off-menu or mixed orders at most 0.19. Station cut-offs keep the TypeSafe values: every item scored 0.96+ except Cake pop at 0.61 (a Confirm Flag).</summary>
+    public static DecisionProfile FoundryOpenAI { get; } = Microsoft with
+    {
+        Name = "foundry-openai",
+        Model = "gpt-6-luna",
+        IntentConfidence = 0.45,
+        OnMenu = 0.45,
+        IntentFloors = new Dictionary<string, double>
+        {
+            [IntentPolicy.IntentPlaceOrder] = 0.6,
+            [IntentPolicy.IntentAskMenu] = 0.3,
+            [IntentPolicy.IntentOrderHistory] = 0.3,
+        },
+        Path = "openai/v1/decisions",
+        Wire = DecisionModel.Client.DecisionModelWire.OpenAIDecisions,
+        EntraScope = "https://ai.azure.com/.default",
+    };
+
     /// <summary>Accepts the endpoint however it was copied: the bare host, the host plus the request path this profile already
-    /// adds (<c>/v1/systemone</c>), or for Foundry also the bare <c>/providers/microsoft</c> prefix.</summary>
+    /// adds (<c>/v1/systemone</c>), or for Foundry also the bare <c>/providers/microsoft</c> prefix. For the Decisions wire, any
+    /// Foundry URL (<c>…/openai/v1/responses</c>, a project endpoint, the bare host) becomes scheme + host.</summary>
     public string NormalizeBaseUrl(string url)
     {
+        if (Wire == DecisionModel.Client.DecisionModelWire.OpenAIDecisions && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return uri.GetLeftPart(UriPartial.Authority);
+        }
+
         url = url.TrimEnd('/');
         foreach (var suffix in new[] { "/" + Path.Trim('/'), "/providers/microsoft" })
         {
@@ -68,7 +107,7 @@ public sealed record DecisionProfile(
         return url;
     }
 
-    /// <summary>Reads <c>DecisionModel:Provider</c> (typesafe | openjev | microsoft | laya | custom), then lets
+    /// <summary>Reads <c>DecisionModel:Provider</c> (typesafe | openjev | microsoft | foundry-openai | laya | custom), then lets
     /// <c>DecisionModel:Model</c>, <c>DecisionModel:SplitWithModel</c>, <c>DecisionModel:GateMode</c> and <c>DecisionModel:Thresholds:*</c> override it.</summary>
     public static DecisionProfile FromConfiguration(Microsoft.Extensions.Configuration.IConfiguration config)
     {
@@ -79,8 +118,9 @@ public sealed record DecisionProfile(
             "laya" => Laya,
             "openjev" => OpenJev,
             "microsoft" => Microsoft,
+            "foundry-openai" => FoundryOpenAI,
             "custom" => Typesafe with { Name = "custom" },
-            _ => throw new InvalidOperationException($"Unknown DecisionModel:Provider '{provider}'. Use typesafe, openjev, microsoft, laya or custom."),
+            _ => throw new InvalidOperationException($"Unknown DecisionModel:Provider '{provider}'. Use typesafe, openjev, microsoft, foundry-openai, laya or custom."),
         };
 
         double T(string key, double fallback) => double.TryParse(config[$"DecisionModel:Thresholds:{key}"], System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;

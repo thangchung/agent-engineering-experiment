@@ -52,6 +52,7 @@ public static class OrderWorkflow
                 .WithDefault([reply]))
             .AddSwitch(extract, sb => sb
                 .AddCase<object>(m => m is OrderDraft, [split])
+                .AddCase<object>(m => m is Rejected, [reply])
                 .WithDefault([clarify]))
             .AddFanOutEdge(split, [barista, kitchen])
             .AddFanInBarrierEdge([barista, kitchen], deliver)

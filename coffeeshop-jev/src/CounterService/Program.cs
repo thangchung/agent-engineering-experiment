@@ -39,11 +39,12 @@ builder.Services.AddDecisionModelClient(
         options.Model = profile.Model;
         options.Path = profile.Path;
         options.ApiKeyHeader = profile.ApiKeyHeader;
+        options.Wire = profile.Wire;
         options.ProviderName = profile.Name;
         if (profile.EntraWhenNoKey && string.IsNullOrEmpty(options.ApiKey))
         {
             var credential = new Azure.Identity.DefaultAzureCredential();
-            options.TokenProvider = async ct => (await credential.GetTokenAsync(new Azure.Core.TokenRequestContext(["https://cognitiveservices.azure.com/.default"]), ct).ConfigureAwait(false)).Token;
+            options.TokenProvider = async ct => (await credential.GetTokenAsync(new Azure.Core.TokenRequestContext([profile.EntraScope]), ct).ConfigureAwait(false)).Token;
         }
         options.CaptureContent = builder.Environment.IsDevelopment();
     });

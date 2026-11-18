@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // F5: runs the AppHost and attaches the debugger to every .NET resource
+      // (CounterService, ProductCatalogService, WebApp). Breakpoints work in all of them.
+      "name": "Aspire: CoffeeShop",
+      "type": "aspire",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/AppHost/AppHost.csproj"
+    }
+  ]
+}
